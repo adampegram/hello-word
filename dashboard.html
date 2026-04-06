@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portfolio Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0f1117;
+      color: #e1e4e8;
+      min-height: 100vh;
+      padding: 24px;
+    }
+    h1 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .subtitle {
+      color: #8b949e;
+      font-size: 0.85rem;
+      margin-bottom: 24px;
+    }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 32px;
+    }
+    .card {
+      background: #161b22;
+      border: 1px solid #21262d;
+      border-radius: 12px;
+      padding: 20px;
+      position: relative;
+      overflow: hidden;
+    }
+    .card .ticker {
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: #8b949e;
+      margin-bottom: 4px;
+    }
+    .card .name {
+      font-size: 0.85rem;
+      color: #c9d1d9;
+      margin-bottom: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .card .price {
+      font-size: 1.8rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .card .change {
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .up { color: #3fb950; }
+    .down { color: #f85149; }
+    .neutral { color: #8b949e; }
+    .card .mini-chart {
+      margin-top: 14px;
+      height: 50px;
+    }
+    .card .skeleton {
+      background: #21262d;
+      border-radius: 6px;
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    .section-title {
+      font-size: 1rem;
+      font-weight: 600;
+      margin-bottom: 16px;
+      color: #c9d1d9;
+    }
+    .chart-panel {
+      background: #161b22;
+      border: 1px solid #21262d;
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 32px;
+    }
+    .chart-controls {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .range-btn {
+      background: #21262d;
+      border: 1px solid #30363d;
+      color: #c9d1d9;
+      padding: 5px 14px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .range-btn:hover { background: #30363d; }
+    .range-btn.active {
+      background: #1f6feb;
+      border-color: #1f6feb;
+      color: #fff;
+    }
+    .main-chart-wrap { position: relative; height: 320px; }
+
+    .perf-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    .perf-table th {
+      text-align: left;
+      padding: 10px 12px;
+      color: #8b949e;
+      font-weight: 500;
+      border-bottom: 1px solid #21262d;
+    }
+    .perf-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #21262d;
+    }
+    .perf-table tr:last-child td { border-bottom: none; }
+    .perf-table tr:hover td { background: #1c2128; }
+    .dot {
+      display: inline-block;
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      margin-right: 8px;
+    }
+
+    .error-msg {
+      color: #f85149;
+      font-size: 0.8rem;
+      margin-top: 4px;
+    }
+    .last-updated {
+      color: #8b949e;
+      font-size: 0.75rem;
+      text-align: right;
+      margin-top: -16px;
+      margin-bottom: 16px;
+    }
+    .refresh-btn {
+      background: none;
+      border: 1px solid #30363d;
+      color: #8b949e;
+      padding: 4px 12px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      cursor: pointer;
+      float: right;
+      transition: all 0.15s;
+    }
+    .refresh-btn:hover { border-color: #8b949e; color: #c9d1d9; }
+  </style>
+</head>
+<body>
+
+<h1>Portfolio Dashboard <button class="refresh-btn" onclick="loadAll()">&#x21bb; Refresh</button></h1>
+<p class="subtitle">BRK-B &bull; AAPL &bull; GOOGL &bull; SPY &mdash; prices via Yahoo Finance</p>
+
+<div class="cards" id="cards"></div>
+
+<div class="chart-panel">
+  <div class="section-title">Normalized Performance</div>
+  <div class="chart-controls" id="rangeButtons"></div>
+  <div class="main-chart-wrap">
+    <canvas id="mainChart"></canvas>
+  </div>
+</div>
+
+<div class="chart-panel">
+  <div class="section-title">Summary Table</div>
+  <table class="perf-table">
+    <thead>
+      <tr>
+        <th>Symbol</th>
+        <th>Price</th>
+        <th>Day Change</th>
+        <th>1W</th>
+        <th>1M</th>
+        <th>YTD</th>
+        <th>1Y</th>
+      </tr>
+    </thead>
+    <tbody id="tableBody"></tbody>
+  </table>
+</div>
+
+<script>
+const SYMBOLS = [
+  { ticker: "BRK-B", name: "Berkshire Hathaway B", color: "#f78166" },
+  { ticker: "AAPL",  name: "Apple Inc.",           color: "#79c0ff" },
+  { ticker: "GOOGL", name: "Alphabet Inc.",         color: "#d2a8ff" },
+  { ticker: "SPY",   name: "S&P 500 ETF",           color: "#3fb950" },
+];
+
+const RANGES = [
+  { label: "1W",  range: "5d",   interval: "1d"  },
+  { label: "1M",  range: "1mo",  interval: "1d"  },
+  { label: "3M",  range: "3mo",  interval: "1d"  },
+  { label: "6M",  range: "6mo",  interval: "1wk" },
+  { label: "YTD", range: "ytd",  interval: "1d"  },
+  { label: "1Y",  range: "1y",   interval: "1wk" },
+  { label: "5Y",  range: "5y",   interval: "1mo" },
+];
+
+let activeRange = 3; // default 6M
+let quoteCache  = {};
+let histCache   = {};
+let miniCharts  = {};
+let mainChart   = null;
+
+// ── Yahoo Finance fetch via allorigins proxy ───────────────────────────────
+async function yahooQuote(ticker) {
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1d&range=5d`;
+  const proxy = `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
+  const r = await fetch(proxy);
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+
+async function yahooHistory(ticker, range, interval) {
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=${interval}&range=${range}`;
+  const proxy = `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
+  const r = await fetch(proxy);
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+function pct(a, b) { return ((b - a) / a * 100); }
+function fmt(n)    { return n == null ? "—" : n.toFixed(2); }
+function fmtPct(n) { return n == null ? "—" : (n >= 0 ? "+" : "") + n.toFixed(2) + "%"; }
+function cls(n)    { return n == null ? "neutral" : n >= 0 ? "up" : "down"; }
+
+// ── Build skeleton cards ───────────────────────────────────────────────────
+function buildCards() {
+  const container = document.getElementById("cards");
+  container.innerHTML = "";
+  SYMBOLS.forEach(s => {
+    const div = document.createElement("div");
+    div.className = "card";
+    div.id = `card-${s.ticker}`;
+    div.innerHTML = `
+      <div class="ticker">${s.ticker}</div>
+      <div class="name">${s.name}</div>
+      <div class="price skeleton" style="height:2.2rem;width:70%;margin-bottom:6px"></div>
+      <div class="skeleton" style="height:1rem;width:50%"></div>
+      <canvas class="mini-chart" id="mini-${s.ticker}"></canvas>
+    `;
+    container.appendChild(div);
+  });
+}
+
+// ── Populate a single card ─────────────────────────────────────────────────
+function renderCard(s, data) {
+  const result = data.chart?.result?.[0];
+  if (!result) return;
+  const meta   = result.meta;
+  const closes = result.indicators?.quote?.[0]?.close ?? [];
+  const price  = meta.regularMarketPrice;
+  const prev   = meta.chartPreviousClose ?? meta.previousClose;
+  const dayChg = pct(prev, price);
+
+  const card = document.getElementById(`card-${s.ticker}`);
+  card.querySelector(".price").outerHTML = `<div class="price">${price < 100 ? "$"+fmt(price) : "$"+Math.round(price).toLocaleString()}</div>`;
+  card.querySelector(".skeleton:not(.price)")?.remove();
+  card.querySelector('[style*="height:1rem"]')?.remove();
+
+  const priceEl = card.querySelector(".price");
+  const changeDiv = document.createElement("div");
+  changeDiv.className = `change ${cls(dayChg)}`;
+  changeDiv.textContent = `${fmtPct(dayChg)} today`;
+  priceEl.insertAdjacentElement("afterend", changeDiv);
+
+  // mini sparkline
+  const validCloses = closes.filter(v => v != null);
+  drawMini(`mini-${s.ticker}`, validCloses, s.color);
+}
+
+function drawMini(id, data, color) {
+  const canvas = document.getElementById(id);
+  if (!canvas) return;
+  if (miniCharts[id]) miniCharts[id].destroy();
+  miniCharts[id] = new Chart(canvas, {
+    type: "line",
+    data: {
+      labels: data.map((_, i) => i),
+      datasets: [{ data, borderColor: color, borderWidth: 2, pointRadius: 0, fill: false, tension: 0.3 }]
+    },
+    options: {
+      animation: false,
+      plugins: { legend: { display: false }, tooltip: { enabled: false } },
+      scales: { x: { display: false }, y: { display: false } },
+      responsive: true, maintainAspectRatio: false,
+    }
+  });
+}
+
+// ── Build range buttons ────────────────────────────────────────────────────
+function buildRangeButtons() {
+  const wrap = document.getElementById("rangeButtons");
+  wrap.innerHTML = "";
+  RANGES.forEach((r, i) => {
+    const btn = document.createElement("button");
+    btn.className = "range-btn" + (i === activeRange ? " active" : "");
+    btn.textContent = r.label;
+    btn.onclick = () => { activeRange = i; buildRangeButtons(); loadMainChart(); };
+    wrap.appendChild(btn);
+  });
+}
+
+// ── Main normalised chart ──────────────────────────────────────────────────
+async function loadMainChart() {
+  const { range, interval } = RANGES[activeRange];
+  const key = `${range}_${interval}`;
+  const canvas = document.getElementById("mainChart");
+
+  // fetch all histories in parallel
+  const results = await Promise.all(
+    SYMBOLS.map(async s => {
+      const cacheKey = `${s.ticker}_${key}`;
+      if (!histCache[cacheKey]) histCache[cacheKey] = await yahooHistory(s.ticker, range, interval);
+      return { s, data: histCache[cacheKey] };
+    })
+  );
+
+  // build labels from longest dataset
+  let labels = [];
+  const datasets = results.map(({ s, data }) => {
+    const result = data.chart?.result?.[0];
+    const closes = result?.indicators?.quote?.[0]?.close ?? [];
+    const timestamps = result?.timestamp ?? [];
+    const pairs = timestamps.map((t, i) => ({ t, c: closes[i] })).filter(p => p.c != null);
+    if (pairs.length > labels.length) {
+      labels = pairs.map(p => {
+        const d = new Date(p.t * 1000);
+        return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+      });
+    }
+    const base = pairs[0]?.c ?? 1;
+    return {
+      label: s.ticker,
+      data: pairs.map(p => +((p.c / base - 1) * 100).toFixed(3)),
+      borderColor: s.color,
+      backgroundColor: s.color + "18",
+      borderWidth: 2,
+      pointRadius: 0,
+      fill: false,
+      tension: 0.2,
+    };
+  });
+
+  if (mainChart) mainChart.destroy();
+  mainChart = new Chart(canvas, {
+    type: "line",
+    data: { labels, datasets },
+    options: {
+      animation: { duration: 400 },
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: "index", intersect: false },
+      plugins: {
+        legend: {
+          position: "top",
+          labels: { color: "#c9d1d9", usePointStyle: true, pointStyleWidth: 8, font: { size: 12 } }
+        },
+        tooltip: {
+          callbacks: {
+            label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y >= 0 ? "+" : ""}${ctx.parsed.y.toFixed(2)}%`
+          },
+          backgroundColor: "#1c2128",
+          borderColor: "#30363d",
+          borderWidth: 1,
+          titleColor: "#c9d1d9",
+          bodyColor: "#8b949e",
+        }
+      },
+      scales: {
+        x: {
+          ticks: { color: "#8b949e", maxTicksLimit: 8, font: { size: 11 } },
+          grid:  { color: "#21262d" }
+        },
+        y: {
+          ticks: {
+            color: "#8b949e",
+            font: { size: 11 },
+            callback: v => (v >= 0 ? "+" : "") + v.toFixed(1) + "%"
+          },
+          grid: { color: "#21262d" }
+        }
+      }
+    }
+  });
+}
+
+// ── Summary table ──────────────────────────────────────────────────────────
+async function loadTable() {
+  const tbody = document.getElementById("tableBody");
+  tbody.innerHTML = "";
+
+  await Promise.all(SYMBOLS.map(async s => {
+    const row = document.createElement("tr");
+    row.id = `row-${s.ticker}`;
+    row.innerHTML = `<td><span class="dot" style="background:${s.color}"></span>${s.ticker}</td>` +
+      `<td colspan="6" class="skeleton" style="height:1.1rem;width:80%"></td>`;
+    tbody.appendChild(row);
+
+    try {
+      // fetch each period
+      const [d5, m1, m3, ytd, y1] = await Promise.all([
+        "5d","1mo","3mo","ytd","1y"
+      ].map(r => yahooHistory(s.ticker, r, r === "1y" ? "1wk" : "1d")));
+
+      const extract = (data) => {
+        const result = data.chart?.result?.[0];
+        const closes = result?.indicators?.quote?.[0]?.close?.filter(v => v != null) ?? [];
+        return closes;
+      };
+
+      const d5c = extract(d5), m1c = extract(m1), m3c = extract(m3);
+      const ytdc = extract(ytd), y1c = extract(y1);
+
+      const quote = quoteCache[s.ticker];
+      const meta  = quote?.chart?.result?.[0]?.meta;
+      const price = meta?.regularMarketPrice;
+      const prev  = meta?.chartPreviousClose ?? meta?.previousClose;
+      const dayChg = pct(prev, price);
+
+      const w1  = d5c.length  >= 2 ? pct(d5c[0],  d5c[d5c.length-1])   : null;
+      const m1p = m1c.length  >= 2 ? pct(m1c[0],  m1c[m1c.length-1])   : null;
+      const ytdp= ytdc.length >= 2 ? pct(ytdc[0], ytdc[ytdc.length-1]) : null;
+      const y1p = y1c.length  >= 2 ? pct(y1c[0],  y1c[y1c.length-1])   : null;
+
+      row.innerHTML =
+        `<td><span class="dot" style="background:${s.color}"></span>${s.ticker}</td>` +
+        `<td>$${price < 100 ? fmt(price) : Math.round(price).toLocaleString()}</td>` +
+        `<td class="${cls(dayChg)}">${fmtPct(dayChg)}</td>` +
+        `<td class="${cls(w1)}">${fmtPct(w1)}</td>` +
+        `<td class="${cls(m1p)}">${fmtPct(m1p)}</td>` +
+        `<td class="${cls(ytdp)}">${fmtPct(ytdp)}</td>` +
+        `<td class="${cls(y1p)}">${fmtPct(y1p)}</td>`;
+    } catch(e) {
+      row.innerHTML = `<td><span class="dot" style="background:${s.color}"></span>${s.ticker}</td>` +
+        `<td colspan="6" class="error-msg">Failed to load data</td>`;
+    }
+  }));
+}
+
+// ── Load everything ────────────────────────────────────────────────────────
+async function loadAll() {
+  quoteCache = {};
+  histCache  = {};
+  buildCards();
+  buildRangeButtons();
+
+  // quotes for cards
+  await Promise.all(SYMBOLS.map(async s => {
+    try {
+      quoteCache[s.ticker] = await yahooQuote(s.ticker);
+      renderCard(s, quoteCache[s.ticker]);
+    } catch(e) {
+      const card = document.getElementById(`card-${s.ticker}`);
+      if (card) card.querySelector(".price, .skeleton")?.insertAdjacentHTML(
+        "afterend", `<div class="error-msg">Error loading</div>`
+      );
+    }
+  }));
+
+  await Promise.all([loadMainChart(), loadTable()]);
+
+  // update timestamp
+  const ts = document.querySelector(".last-updated") ?? document.createElement("p");
+  ts.className = "last-updated";
+  ts.textContent = `Last updated: ${new Date().toLocaleTimeString()}`;
+  document.querySelector(".chart-panel").before(ts);
+}
+
+loadAll();
+</script>
+</body>
+</html>
