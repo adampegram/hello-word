@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stock Dashboard</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #22263a;
+      --border: #2e3250;
+      --text: #e2e8f0;
+      --muted: #8892a4;
+      --accent: #6c8ef5;
+      --green: #22c55e;
+      --red: #ef4444;
+      --yellow: #f59e0b;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      padding: 24px 16px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 28px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    header h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: -0.02em;
+    }
+
+    header h1 span { color: var(--accent); }
+
+    #last-updated {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    /* Summary cards */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+      margin-bottom: 28px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
+    }
+
+    .card-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .card-value {
+      font-size: 1.45rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .card-value.pos { color: var(--green); }
+    .card-value.neg { color: var(--red); }
+    .card-value.neutral { color: var(--text); }
+
+    .card-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    /* Add position form */
+    .add-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 28px;
+    }
+
+    .add-section h2 {
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 14px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .form-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: flex-end;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      flex: 1;
+      min-width: 120px;
+    }
+
+    .form-group label {
+      font-size: 0.75rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    input[type="text"], input[type="number"] {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 12px;
+      color: var(--text);
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.15s;
+      width: 100%;
+    }
+
+    input[type="text"]:focus, input[type="number"]:focus {
+      border-color: var(--accent);
+    }
+
+    input[type="text"]::placeholder, input[type="number"]::placeholder {
+      color: var(--muted);
+    }
+
+    .btn {
+      padding: 9px 20px;
+      border-radius: 8px;
+      border: none;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+      white-space: nowrap;
+    }
+
+    .btn:hover { opacity: 0.85; }
+    .btn:active { transform: scale(0.97); }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn-danger {
+      background: transparent;
+      border: 1px solid var(--red);
+      color: var(--red);
+      padding: 5px 10px;
+      font-size: 0.78rem;
+    }
+
+    .btn-refresh {
+      background: var(--surface2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    /* Positions table */
+    .table-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .table-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .table-header h2 {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .table-wrapper { overflow-x: auto; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+
+    thead th {
+      padding: 10px 16px;
+      text-align: right;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      background: var(--surface2);
+      border-bottom: 1px solid var(--border);
+    }
+
+    thead th:first-child { text-align: left; }
+
+    tbody tr {
+      border-bottom: 1px solid var(--border);
+      transition: background 0.1s;
+    }
+
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: var(--surface2); }
+
+    td {
+      padding: 13px 16px;
+      text-align: right;
+      vertical-align: middle;
+    }
+
+    td:first-child { text-align: left; }
+
+    .ticker-cell {
+      font-weight: 700;
+      font-size: 1rem;
+      color: var(--accent);
+      letter-spacing: 0.03em;
+    }
+
+    .ticker-name {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-top: 2px;
+      font-weight: 400;
+    }
+
+    .price-cell { font-weight: 600; }
+
+    .change-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 8px;
+      border-radius: 20px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+
+    .change-badge.pos { background: rgba(34,197,94,0.12); color: var(--green); }
+    .change-badge.neg { background: rgba(239,68,68,0.12); color: var(--red); }
+
+    .pnl-cell { font-weight: 600; }
+    .pnl-cell.pos { color: var(--green); }
+    .pnl-cell.neg { color: var(--red); }
+
+    .loading-cell {
+      color: var(--muted);
+      font-style: italic;
+      animation: pulse 1.2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    .empty-state {
+      padding: 48px 20px;
+      text-align: center;
+      color: var(--muted);
+    }
+
+    .empty-state p { font-size: 0.9rem; margin-top: 6px; }
+
+    .error-note {
+      font-size: 0.72rem;
+      color: var(--yellow);
+      margin-top: 4px;
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    footer {
+      text-align: center;
+      margin-top: 32px;
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Stock <span>Dashboard</span></h1>
+  <span id="last-updated">Never refreshed</span>
+</header>
+
+<!-- Summary cards -->
+<div class="summary-grid">
+  <div class="card">
+    <div class="card-label">Portfolio Value</div>
+    <div class="card-value neutral" id="s-value">—</div>
+    <div class="card-sub" id="s-cost">Cost basis: —</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Total P&L</div>
+    <div class="card-value neutral" id="s-pnl">—</div>
+    <div class="card-sub" id="s-pnl-pct">—</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Positions</div>
+    <div class="card-value neutral" id="s-count">0</div>
+    <div class="card-sub">Open positions</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Day Change</div>
+    <div class="card-value neutral" id="s-day">—</div>
+    <div class="card-sub" id="s-day-pct">—</div>
+  </div>
+</div>
+
+<!-- Add position -->
+<div class="add-section">
+  <h2>Add Position</h2>
+  <div class="form-row">
+    <div class="form-group" style="flex: 1.2; min-width: 100px;">
+      <label>Ticker</label>
+      <input type="text" id="inp-ticker" placeholder="AAPL" maxlength="10" />
+    </div>
+    <div class="form-group" style="flex: 1;">
+      <label>Shares</label>
+      <input type="number" id="inp-shares" placeholder="10" min="0.0001" step="any" />
+    </div>
+    <div class="form-group" style="flex: 1;">
+      <label>Avg Cost / Share</label>
+      <input type="number" id="inp-cost" placeholder="150.00" min="0.0001" step="any" />
+    </div>
+    <button class="btn btn-primary" onclick="addPosition()">Add</button>
+  </div>
+  <div id="form-error" style="color:var(--red);font-size:0.8rem;margin-top:8px;display:none;"></div>
+</div>
+
+<!-- Positions table -->
+<div class="table-section">
+  <div class="table-header">
+    <h2>Positions</h2>
+    <button class="btn btn-refresh" onclick="refreshAll()">
+      <span id="refresh-spinner" class="spinner" style="display:none;"></span>Refresh Prices
+    </button>
+  </div>
+  <div class="table-wrapper">
+    <table id="positions-table">
+      <thead>
+        <tr>
+          <th>Ticker</th>
+          <th>Shares</th>
+          <th>Avg Cost</th>
+          <th>Current Price</th>
+          <th>Day Change</th>
+          <th>Market Value</th>
+          <th>P&L</th>
+          <th>P&L %</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="positions-body">
+        <tr><td colspan="9" class="empty-state">
+          <div>No positions yet.</div>
+          <p>Add a position above to get started.</p>
+        </td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<footer>Prices via Yahoo Finance &bull; Data may be delayed 15–20 min &bull; Not financial advice</footer>
+
+<script>
+  // ─── State ───────────────────────────────────────────────────────────────────
+  let positions = loadPositions();
+  let priceCache = {}; // ticker -> { price, prevClose, name }
+
+  // ─── Persistence ─────────────────────────────────────────────────────────────
+  function loadPositions() {
+    try { return JSON.parse(localStorage.getItem('stock-positions') || '[]'); }
+    catch { return []; }
+  }
+
+  function savePositions() {
+    localStorage.setItem('stock-positions', JSON.stringify(positions));
+  }
+
+  // ─── Add / Remove ─────────────────────────────────────────────────────────────
+  function addPosition() {
+    const ticker = document.getElementById('inp-ticker').value.trim().toUpperCase();
+    const shares = parseFloat(document.getElementById('inp-shares').value);
+    const cost   = parseFloat(document.getElementById('inp-cost').value);
+    const errEl  = document.getElementById('form-error');
+
+    if (!ticker) return showError('Enter a ticker symbol.');
+    if (!shares || shares <= 0) return showError('Enter a valid number of shares.');
+    if (!cost || cost <= 0) return showError('Enter a valid average cost.');
+
+    // Merge if ticker already exists
+    const existing = positions.find(p => p.ticker === ticker);
+    if (existing) {
+      const totalShares = existing.shares + shares;
+      existing.cost = (existing.cost * existing.shares + cost * shares) / totalShares;
+      existing.shares = totalShares;
+    } else {
+      positions.push({ ticker, shares, cost });
+    }
+
+    savePositions();
+    clearForm();
+    errEl.style.display = 'none';
+    render();
+    fetchPrices([ticker]);
+  }
+
+  function removePosition(ticker) {
+    positions = positions.filter(p => p.ticker !== ticker);
+    delete priceCache[ticker];
+    savePositions();
+    render();
+    updateSummary();
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('form-error');
+    el.textContent = msg;
+    el.style.display = 'block';
+  }
+
+  function clearForm() {
+    ['inp-ticker','inp-shares','inp-cost'].forEach(id => document.getElementById(id).value = '');
+  }
+
+  // ─── Price fetching ───────────────────────────────────────────────────────────
+  async function fetchPrice(ticker) {
+    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1d&range=2d`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const meta = data.chart.result[0].meta;
+    const price = meta.regularMarketPrice;
+    const prevClose = meta.chartPreviousClose ?? meta.previousClose ?? price;
+    const name = meta.longName || meta.shortName || ticker;
+    return { price, prevClose, name };
+  }
+
+  async function fetchPrices(tickers) {
+    setRefreshing(true);
+    const results = await Promise.allSettled(tickers.map(t => fetchPrice(t)));
+    results.forEach((r, i) => {
+      const ticker = tickers[i];
+      if (r.status === 'fulfilled') {
+        priceCache[ticker] = r.value;
+      } else {
+        if (!priceCache[ticker]) priceCache[ticker] = { price: null, prevClose: null, name: ticker, error: true };
+        else priceCache[ticker].error = true;
+      }
+    });
+    render();
+    updateSummary();
+    document.getElementById('last-updated').textContent =
+      'Updated ' + new Date().toLocaleTimeString();
+    setRefreshing(false);
+  }
+
+  function refreshAll() {
+    if (!positions.length) return;
+    fetchPrices(positions.map(p => p.ticker));
+  }
+
+  function setRefreshing(on) {
+    document.getElementById('refresh-spinner').style.display = on ? 'inline-block' : 'none';
+  }
+
+  // ─── Rendering ────────────────────────────────────────────────────────────────
+  function fmt(n, decimals = 2) {
+    if (n == null || isNaN(n)) return '—';
+    return n.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+  }
+
+  function fmtUSD(n) {
+    if (n == null || isNaN(n)) return '—';
+    const sign = n < 0 ? '-' : '';
+    return sign + '$' + fmt(Math.abs(n));
+  }
+
+  function render() {
+    const tbody = document.getElementById('positions-body');
+
+    if (!positions.length) {
+      tbody.innerHTML = `<tr><td colspan="9" class="empty-state">
+        <div>No positions yet.</div>
+        <p>Add a position above to get started.</p>
+      </td></tr>`;
+      document.getElementById('s-count').textContent = '0';
+      return;
+    }
+
+    document.getElementById('s-count').textContent = positions.length;
+
+    tbody.innerHTML = positions.map(p => {
+      const cache = priceCache[p.ticker];
+      const loading = !cache;
+      const price = cache?.price;
+      const prevClose = cache?.prevClose;
+      const name = cache?.name || p.ticker;
+      const error = cache?.error && price == null;
+
+      const marketValue = price != null ? price * p.shares : null;
+      const costBasis   = p.cost * p.shares;
+      const pnl         = marketValue != null ? marketValue - costBasis : null;
+      const pnlPct      = pnl != null ? (pnl / costBasis) * 100 : null;
+      const dayChange   = (price != null && prevClose != null) ? price - prevClose : null;
+      const dayChangePct = dayChange != null ? (dayChange / prevClose) * 100 : null;
+      const dayPnl      = dayChange != null ? dayChange * p.shares : null;
+
+      const pnlClass = pnl == null ? '' : pnl >= 0 ? 'pos' : 'neg';
+      const dayClass = dayChange == null ? '' : dayChange >= 0 ? 'pos' : 'neg';
+
+      const priceCell = loading
+        ? `<span class="loading-cell">Loading…</span>`
+        : error
+          ? `<span style="color:var(--yellow)">Error</span>`
+          : `$${fmt(price)}`;
+
+      const dayBadge = dayChange == null
+        ? '—'
+        : `<span class="change-badge ${dayClass}">
+            ${dayChange >= 0 ? '▲' : '▼'} $${fmt(Math.abs(dayChange))} (${fmt(Math.abs(dayChangePct))}%)
+           </span>`;
+
+      return `<tr>
+        <td>
+          <div class="ticker-cell">${p.ticker}</div>
+          <div class="ticker-name">${name}</div>
+        </td>
+        <td>${fmt(p.shares, p.shares % 1 === 0 ? 0 : 4)}</td>
+        <td>$${fmt(p.cost)}</td>
+        <td class="price-cell">${priceCell}</td>
+        <td>${dayBadge}</td>
+        <td>${fmtUSD(marketValue)}</td>
+        <td class="pnl-cell ${pnlClass}">${fmtUSD(pnl)}</td>
+        <td class="pnl-cell ${pnlClass}">${pnlPct != null ? (pnlPct >= 0 ? '+' : '') + fmt(pnlPct) + '%' : '—'}</td>
+        <td><button class="btn btn-danger" onclick="removePosition('${p.ticker}')">Remove</button></td>
+      </tr>`;
+    }).join('');
+  }
+
+  function updateSummary() {
+    let totalValue = 0, totalCost = 0, totalDayPnl = 0, hasAll = true;
+
+    for (const p of positions) {
+      const cache = priceCache[p.ticker];
+      if (!cache || cache.price == null) { hasAll = false; continue; }
+      totalValue += cache.price * p.shares;
+      totalCost  += p.cost * p.shares;
+      if (cache.prevClose != null) totalDayPnl += (cache.price - cache.prevClose) * p.shares;
+    }
+
+    const totalPnl = totalValue - totalCost;
+    const totalPnlPct = totalCost ? (totalPnl / totalCost) * 100 : 0;
+
+    const valEl = document.getElementById('s-value');
+    valEl.textContent = hasAll || totalValue ? fmtUSD(totalValue) : '—';
+    valEl.className = 'card-value neutral';
+
+    document.getElementById('s-cost').textContent = `Cost basis: ${fmtUSD(totalCost)}`;
+
+    const pnlEl = document.getElementById('s-pnl');
+    pnlEl.textContent = totalCost ? fmtUSD(totalPnl) : '—';
+    pnlEl.className = 'card-value ' + (totalPnl >= 0 ? 'pos' : 'neg');
+    document.getElementById('s-pnl-pct').textContent =
+      totalCost ? `${totalPnl >= 0 ? '+' : ''}${fmt(totalPnlPct)}% all time` : '—';
+
+    const dayEl = document.getElementById('s-day');
+    dayEl.textContent = totalDayPnl !== 0 ? fmtUSD(totalDayPnl) : '—';
+    dayEl.className = 'card-value ' + (totalDayPnl >= 0 ? 'pos' : 'neg');
+    const dayPct = totalValue ? (totalDayPnl / (totalValue - totalDayPnl)) * 100 : 0;
+    document.getElementById('s-day-pct').textContent =
+      totalDayPnl !== 0 ? `${totalDayPnl >= 0 ? '+' : ''}${fmt(dayPct)}% today` : '—';
+  }
+
+  // ─── Keyboard shortcut ────────────────────────────────────────────────────────
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && document.activeElement?.closest('.add-section')) addPosition();
+  });
+
+  // ─── Init ─────────────────────────────────────────────────────────────────────
+  render();
+  if (positions.length) fetchPrices(positions.map(p => p.ticker));
+</script>
+</body>
+</html>
